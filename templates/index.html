@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>CodeScan AI — Code Review Tool</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Syne:wght@400;600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+  <link rel="stylesheet" href="/static/css/style.css"/>
+</head>
+<body>
+
+<!-- ── Auth screens ─────────────────────────────────────────────────────────── -->
+<div id="authScreen" class="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <span class="logo-icon"><i class="bi bi-shield-check"></i></span>
+      <span class="logo-text">CodeScan <em>AI</em></span>
+    </div>
+
+    <!-- Login -->
+    <div id="loginForm">
+      <h2 class="auth-title">Sign in</h2>
+      <div class="field-group">
+        <label>Username</label>
+        <input type="text" id="loginUsername" placeholder="your username" autocomplete="username"/>
+      </div>
+      <div class="field-group">
+        <label>Password</label>
+        <input type="password" id="loginPassword" placeholder="••••••" autocomplete="current-password"/>
+      </div>
+      <button class="btn-primary full-width" onclick="doLogin()">Sign in <i class="bi bi-arrow-right"></i></button>
+      <p class="auth-switch">No account? <a href="#" onclick="showRegister()">Register</a></p>
+      <div id="loginError" class="auth-error d-none"></div>
+    </div>
+
+    <!-- Register -->
+    <div id="registerForm" class="d-none">
+      <h2 class="auth-title">Create account</h2>
+      <div class="field-group">
+        <label>Username</label>
+        <input type="text" id="regUsername" placeholder="choose a username"/>
+      </div>
+      <div class="field-group">
+        <label>Email</label>
+        <input type="email" id="regEmail" placeholder="you@example.com"/>
+      </div>
+      <div class="field-group">
+        <label>Password</label>
+        <input type="password" id="regPassword" placeholder="min 6 characters"/>
+      </div>
+      <button class="btn-primary full-width" onclick="doRegister()">Create account <i class="bi bi-person-plus"></i></button>
+      <p class="auth-switch">Have an account? <a href="#" onclick="showLogin()">Sign in</a></p>
+      <div id="registerError" class="auth-error d-none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── App shell ─────────────────────────────────────────────────────────────── -->
+<div id="appShell" class="d-none">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <span class="logo-icon sm"><i class="bi bi-shield-check"></i></span>
+      <span class="logo-text sm">CodeScan <em>AI</em></span>
+    </div>
+    <nav class="sidebar-nav">
+      <a class="nav-item active" data-page="dashboard" onclick="showPage('dashboard')">
+        <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+      </a>
+      <a class="nav-item" data-page="analyze" onclick="showPage('analyze')">
+        <i class="bi bi-play-circle"></i><span>Analyse</span>
+      </a>
+      <a class="nav-item" data-page="projects" onclick="showPage('projects')">
+        <i class="bi bi-folder2"></i><span>Projects</span>
+      </a>
+      <a class="nav-item" data-page="history" onclick="showPage('history')">
+        <i class="bi bi-clock-history"></i><span>History</span>
+      </a>
+    </nav>
+    <div class="sidebar-user">
+      <span id="sidebarUsername" class="username-chip"></span>
+      <button class="btn-ghost" onclick="doLogout()" title="Sign out"><i class="bi bi-box-arrow-right"></i></button>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="main-content">
+
+    <!-- ── Dashboard page ─────────────────────────────────────────────────── -->
+    <div id="page-dashboard" class="page active">
+      <div class="page-header">
+        <h1>Dashboard</h1>
+        <button class="btn-ghost icon-btn" onclick="loadDashboard()" title="Refresh"><i class="bi bi-arrow-clockwise"></i></button>
+      </div>
+      <div class="stat-grid" id="statGrid">
+        <div class="stat-card"><div class="stat-val" id="st-analyses">—</div><div class="stat-label">Analyses</div></div>
+        <div class="stat-card"><div class="stat-val" id="st-bugs">—</div><div class="stat-label">Total Bugs</div></div>
+        <div class="stat-card"><div class="stat-val" id="st-resolved">—</div><div class="stat-label">Resolved</div></div>
+        <div class="stat-card"><div class="stat-val" id="st-score">—</div><div class="stat-label">Avg Defect Score</div></div>
+      </div>
+      <div class="chart-row">
+        <div class="chart-card">
+          <div class="chart-title">Risk Distribution</div>
+          <canvas id="riskChart" height="200"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Bug Type Breakdown</div>
+          <canvas id="bugTypeChart" height="200"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Analyse page ───────────────────────────────────────────────────── -->
+    <div id="page-analyze" class="page">
+      <div class="page-header"><h1>Analyse Code</h1></div>
+      <div class="analyze-layout">
+
+        <!-- Upload panel -->
+        <div class="upload-panel">
+          <div id="dropzone" class="dropzone">
+            <i class="bi bi-file-earmark-code drop-icon"></i>
+            <p class="drop-hint">Drop a <code>.py</code> or <code>.cpp</code> file here</p>
+            <p class="drop-sub">or</p>
+            <label class="btn-outline">
+              Browse file
+              <input type="file" id="fileInput" accept=".py,.cpp,.h,.hpp" hidden/>
+            </label>
+            <p id="selectedName" class="selected-name d-none"></p>
+          </div>
+          <div class="field-group mt-sm">
+            <label>Project <span class="optional">(optional)</span></label>
+            <select id="projSelect"><option value="">None</option></select>
+          </div>
+          <button id="analyzeBtn" class="btn-primary full-width mt-sm" disabled onclick="runAnalysis()">
+            <i class="bi bi-play-fill"></i> Run analysis
+          </button>
+          <div id="analyzeSpinner" class="spinner-wrap d-none">
+            <div class="spinner"></div><span>Analysing…</span>
+          </div>
+          <div id="analyzeError" class="auth-error d-none mt-sm"></div>
+        </div>
+
+        <!-- Results panel -->
+        <div id="resultsPanel" class="results-panel d-none">
+          <!-- Score row -->
+          <div class="score-row">
+            <div class="score-big">
+              <div class="score-num" id="resScore">0%</div>
+              <div class="score-label">Defect Score</div>
+              <span class="risk-badge" id="resBadge">LOW</span>
+            </div>
+            <div class="metrics-mini">
+              <div class="mini-stat"><span id="resLoc">—</span><small>LOC</small></div>
+              <div class="mini-stat"><span id="resCC">—</span><small>Complexity</small></div>
+              <div class="mini-stat"><span id="resFn">—</span><small>Functions</small></div>
+              <div class="mini-stat"><span id="resNest">—</span><small>Max Nesting</small></div>
+            </div>
+          </div>
+
+          <!-- Metrics bar chart -->
+          <div class="res-section">
+            <div class="res-section-title">Metrics</div>
+            <canvas id="metricsChart" height="90"></canvas>
+          </div>
+
+          <!-- Bugs table -->
+          <div class="res-section">
+            <div class="res-section-title">
+              Detected Bugs
+              <span class="count-pill" id="bugCountPill">0</span>
+            </div>
+            <div class="bugs-table-wrap">
+              <table class="bugs-table">
+                <thead><tr><th>Line</th><th>Type</th><th>Sev.</th><th>Description</th><th>Fix</th></tr></thead>
+                <tbody id="bugsBody"></tbody>
+              </table>
+              <p id="noBugsMsg" class="empty-msg d-none"><i class="bi bi-check-circle-fill text-green"></i> No bugs detected</p>
+            </div>
+          </div>
+
+          <!-- Suggestions -->
+          <div class="res-section">
+            <div class="res-section-title">AI Suggestions</div>
+            <ul id="suggList" class="sugg-list"></ul>
+            <p id="noSuggMsg" class="empty-msg d-none">No suggestions — code looks good!</p>
+          </div>
+        </div>
+
+        <!-- Placeholder -->
+        <div id="analyzePlaceholder" class="placeholder-panel">
+          <i class="bi bi-arrow-left-square"></i>
+          <p>Upload a file to see results here</p>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── Projects page ──────────────────────────────────────────────────── -->
+    <div id="page-projects" class="page">
+      <div class="page-header">
+        <h1>Projects</h1>
+        <button class="btn-outline sm" onclick="showNewProjectModal()"><i class="bi bi-plus-lg"></i> New project</button>
+      </div>
+      <div id="projectsGrid" class="projects-grid"></div>
+      <p id="noProjects" class="empty-msg d-none">No projects yet. Create one above.</p>
+
+      <!-- New project modal -->
+      <div id="newProjModal" class="modal-overlay d-none" onclick="if(event.target===this)closeModal()">
+        <div class="modal-box">
+          <div class="modal-header"><span>New Project</span><button class="btn-ghost" onclick="closeModal()"><i class="bi bi-x-lg"></i></button></div>
+          <div class="field-group"><label>Name</label><input type="text" id="newProjName" placeholder="My Project"/></div>
+          <div class="field-group"><label>Description</label><input type="text" id="newProjDesc" placeholder="Optional description"/></div>
+          <div class="field-group">
+            <label>Language</label>
+            <select id="newProjLang"><option value="python">Python</option><option value="cpp">C++</option></select>
+          </div>
+          <div id="projModalError" class="auth-error d-none"></div>
+          <button class="btn-primary full-width" onclick="createProject()">Create <i class="bi bi-arrow-right"></i></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── History page ───────────────────────────────────────────────────── -->
+    <div id="page-history" class="page">
+      <div class="page-header">
+        <h1>Analysis History</h1>
+        <button class="btn-ghost icon-btn" onclick="loadHistory()" title="Refresh"><i class="bi bi-arrow-clockwise"></i></button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>#</th><th>File</th><th>Language</th><th>Score</th><th>Risk</th><th>Bugs</th><th>Date</th><th></th></tr></thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+        <p id="noHistory" class="empty-msg d-none">No analyses yet.</p>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
